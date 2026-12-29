@@ -1,0 +1,116 @@
+# This repository is public. Anything not ignored here can be read by everyone, forever.
+# Ignoring a file only works before it is committed: a secret that has been pushed must be replaced.
+
+# --- Data: accounts, password hashes, two-step keys and training logs ---
+*.db
+*.db-*
+*.db.*
+*.sqlite*
+*.bak
+*.backup
+*.dump
+*.sql
+[Bb]ackup*/
+
+# --- Settings with secrets ---
+# Only the two shared files are published, so keep secrets out of them.
+# Put server settings in appsettings.Production.json or appsettings.Local.json.
+appsettings.*.json
+!appsettings.Development.json
+secrets.json
+[Ss]ecrets/
+.env
+.env.*
+!.env.example
+*.local
+.npmrc
+.netrc
+.git-credentials
+[Nn]u[Gg]et.[Cc]onfig
+
+# --- Keys and certificates ---
+*.pem
+*.key
+*.pfx
+*.p12
+*.p8
+*.jks
+*.keystore
+*.crt
+*.cer
+*.csr
+*.ppk
+*.gpg
+*.asc
+*.kdbx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+*deploy_key*
+known_hosts
+authorized_keys
+.ssh/
+# ASP.NET Core's login cookie keys
+[Dd]ata[Pp]rotection*/
+key-*.xml
+
+# --- Server and deployment ---
+publish/
+out/
+*.pubxml
+*.pubxml.user
+*.publishsettings
+docker-compose.override.yml
+*.tfstate*
+*.tfvars
+
+# --- Build output ---
+[Bb]in/
+[Oo]bj/
+artifacts/
+# The client, built by `npm run watch` / `npm run build` in client/
+RepLog.Api/wwwroot/
+dist/
+node_modules/
+.vite/
+*.binlog
+*.nupkg
+*.tsbuildinfo
+
+# --- Logs, crash dumps and test results (can contain personal data) ---
+*.log
+[Ll]ogs/
+*.dmp
+*.stackdump
+createdump
+*.har
+[Tt]est[Rr]esult*/
+coverage*/
+
+# --- Archives (easy to forget what's inside) ---
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.tgz
+
+# --- Editors and local tools ---
+# Every hidden folder is local, except GitHub's own
+.*/
+!.github/
+*.user
+*.suo
+*.rsuser
+
+# --- Operating system and temporary files ---
+.DS_Store
+._*
+Thumbs.db
+[Dd]esktop.ini
+*.lnk
+*.tmp
+*.swp
+*.orig
+*~

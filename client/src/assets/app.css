@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+    --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+
+    --color-canvas: #101113;
+    --color-panel: #17181b;
+    --color-deep: #121315;
+    --color-raised: #292b2f;
+    --color-edge: #2b2d32;
+    --color-control: #686c74;
+
+    --color-ink: #f5f6f2;
+    --color-muted: #adb0b7;
+
+    --color-lime: #d5fb52;
+    --color-lime-hover: #e3ff89;
+    --color-lime-disabled: #adb978;
+    --color-lime-dim: #253019;
+    --color-lime-edge: #394523;
+
+    --color-danger: #ffb9b7;
+    --color-danger-soft: #392627;
+    --color-danger-edge: #6c3e3d;
+}
+
+@layer base {
+    *,
+    ::before,
+    ::after {
+        border-color: var(--color-edge);
+    }
+
+    html {
+        background: var(--color-canvas);
+        color-scheme: dark;
+    }
+
+    body {
+        @apply min-h-screen bg-canvas text-ink antialiased;
+    }
+
+    button,
+    a {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    button:not(:disabled) {
+        cursor: pointer;
+    }
+
+    :where(button, input, select, textarea, a):focus-visible {
+        outline: 2px solid var(--color-lime);
+        outline-offset: 3px;
+    }
+
+    ::selection {
+        background: var(--color-lime);
+        color: var(--color-deep);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@utility panel {
+    @apply rounded-2xl border border-edge bg-panel;
+}
+
+@utility eyebrow {
+    @apply text-sm font-extrabold uppercase tracking-[.17em] text-lime;
+}
+
+@utility btn {
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-edge px-3 text-sm font-extrabold text-ink hover:border-muted hover:bg-white/5 disabled:cursor-not-allowed disabled:text-muted;
+}
+
+@utility btn-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-lime px-4 text-sm font-extrabold text-deep hover:bg-lime-hover disabled:cursor-not-allowed disabled:bg-lime-disabled;
+}
+
+@utility btn-icon {
+    @apply grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-white/5 hover:text-ink disabled:cursor-not-allowed;
+}
+
+@utility field {
+    @apply min-h-11 w-full rounded-lg border border-edge bg-deep px-3 py-2 text-sm text-ink placeholder:text-muted;
+}
+
+@utility field-label {
+    @apply flex flex-col gap-1.5 text-sm font-bold;
+}
+
+@utility alert {
+    @apply rounded-lg border border-danger-edge bg-danger-soft p-3 text-sm text-danger;
+}
