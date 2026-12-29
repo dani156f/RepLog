@@ -15,17 +15,49 @@ public class Supplement
     public SupplementSchedule? ScheduleOn(DateOnly date) =>
         RemovedOn <= date ? null : Schedule.LastOrDefault(s => s.From <= date);
 
-    public bool IsPlannedOn(DateOnly date)
+    public SupplementSchedule? PlannedOn(DateOnly date, SupplementWeek? week)
     {
-        SupplementSchedule? schedule = ScheduleOn(date);
-        if (schedule is null)
+        if (RemovedOn <= date)
         {
-            return false;
+            return null;
         }
 
-        return schedule.Days == 0
-            ? schedule.From == date
-            : (schedule.Days & (1 << ClientClock.DayIndex(date))) != 0;
+        int weekday = 1 << ClientClock.DayIndex(date);
+
+        if (week?.Items.SingleOrDefault(i => i.SupplementId == Id) is SupplementWeekItem item)
+        {
+            return (item.Days & weekday) == 0
+                ? null
+                : new SupplementSchedule { From = date, Name = item.Name, Amount = item.Amount, Time = item.Time, Days = item.Days };
+        }
+
+        SupplementSchedule? schedule = ScheduleOn(date);
+        bool planned = schedule is { Days: 0 } ? schedule.From == date : (schedule?.Days & weekday) > 0;
+        return planned ? schedule : null;
+    }
+
+    public SupplementWeekItem? WeekItem(DateOnly start, SupplementWeek? week)
+    {
+        if (week?.Items.SingleOrDefault(i => i.SupplementId == Id) is SupplementWeekItem item)
+        {
+            return item.Copy();
+        }
+
+        SupplementSchedule? schedule = ScheduleOn(start.AddDays(6));
+        int days = schedule?.Days ?? 0;
+
+        if (schedule is { Days: 0 })
+        {
+            if (schedule.From < start)
+            {
+                return null;
+            }
+
+            days = 1 << ClientClock.DayIndex(schedule.From);
+        }
+
+        schedule ??= Schedule[^1];
+        return new SupplementWeekItem { SupplementId = Id, Name = schedule.Name, Amount = schedule.Amount, Time = schedule.Time, Days = days };
     }
 }
 

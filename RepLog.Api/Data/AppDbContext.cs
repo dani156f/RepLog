@@ -15,6 +15,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<TrainingWeek> TrainingWeeks => Set<TrainingWeek>();
     public DbSet<Measurement> Measurements => Set<Measurement>();
     public DbSet<Supplement> Supplements => Set<Supplement>();
+    public DbSet<SupplementWeek> SupplementWeeks => Set<SupplementWeek>();
     public DbSet<SupplementIntake> SupplementIntakes => Set<SupplementIntake>();
 
     // SQLite doesn't store DateTimeKind, so every DateTime read from the database is marked as UTC
@@ -73,6 +74,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             supplement.OwnsMany(s => s.Schedule, schedule => schedule.ToJson());
             supplement.HasIndex(s => s.UserId);
             supplement.HasOne<AppUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SupplementWeek>(week =>
+        {
+            week.OwnsMany(w => w.Items, items => items.ToJson());
+            week.HasIndex(w => new { w.UserId, w.Start, w.From }).IsUnique();
+            week.HasOne<AppUser>().WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<SupplementIntake>(intake =>

@@ -4,11 +4,14 @@ import { api } from '@/lib/api'
 import { shift, shiftMonth, monday, today } from '@/lib/dates'
 
 export const useTrainingStore = defineStore('training', () => {
-    // Stored weeks: { start, repeat: 'inherit' | 'repeat' | 'stop', days: [{ day, name, notes, done }] }
+    // Stored weeks: { start, repeat: 'inherit' | 'repeat' | 'stop' | 'once', days: [{ day, name, notes, done }] }
     const weeks = ref([])
+
+    const copied = ref(null)
 
     async function load() {
         weeks.value = []
+        copied.value = null
         weeks.value = await api('/api/training/weeks')
     }
 
@@ -16,9 +19,9 @@ export const useTrainingStore = defineStore('training', () => {
     function weekOf(start) {
         const stored = weeks.value.find((week) => week.start === start)
         const rule = weeks.value
-            .filter((week) => week.start <= start && week.repeat !== 'inherit')
+            .filter((week) => week.start <= start && ['repeat', 'stop'].includes(week.repeat))
             .sort((a, b) => b.start.localeCompare(a.start))[0]
-        const repeating = rule?.repeat === 'repeat'
+        const repeating = rule?.repeat === 'repeat' && stored?.repeat !== 'once'
 
         return {
             start,
@@ -64,5 +67,9 @@ export const useTrainingStore = defineStore('training', () => {
         store(await api(`/api/training/weeks/${start}/days/${day}`, { method: 'PATCH', body: { done } }))
     }
 
-    return { weeks, load, weekOf, monthSummary, savePlan, check }
+    async function paste(to, count) {
+        weeks.value = await api('/api/training/weeks/copy', { method: 'POST', body: { from: copied.value, to, weeks: count } })
+    }
+
+    return { weeks, copied, load, weekOf, monthSummary, savePlan, check, paste }
 })

@@ -22,6 +22,8 @@ public class Workout
     public string Name { get; set; } = "";
     public string Notes { get; set; } = "";
     public bool Done { get; set; }
+
+    public Workout CopyAsNew() => new() { Day = Day, Name = Name, Notes = Notes };
 }
 
 public static class WeekRepeat
@@ -34,4 +36,6 @@ public static class WeekRepeat
 
     // Only this week, and earlier plans stop repeating
     public const string Stop = "stop";
+
+    public const string Once = "once";
 }

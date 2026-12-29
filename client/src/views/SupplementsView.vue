@@ -9,7 +9,7 @@
         <section class="panel min-w-0 p-4 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-xl font-extrabold">Daily checklist</h2>
-                <DateNav :title="weekRange(monday(selected))" unit="week" @move="(direction) => select(shift(selected, 7 * direction))" />
+                <DateNav :title="weekRange(start)" unit="week" @move="(direction) => select(shift(selected, 7 * direction))" />
             </div>
 
             <div class="mt-4 grid grid-cols-7 gap-1 min-[400px]:gap-2">
@@ -69,6 +69,22 @@
             <div v-else class="mt-4 rounded-xl border border-dashed border-edge p-5 text-sm text-muted">
                 No supplements scheduled for {{ selected === today ? 'today' : 'this day' }}.
             </div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3">
+                <span class="flex items-center gap-2 text-sm font-bold text-muted">
+                    <template v-if="pasted">Pasted plan</template>
+                    <template v-else><AppIcon name="repeat" :size="16" /> Your routine</template>
+                </span>
+                <WeekCopyBar
+                    v-model:copied="store.copied"
+                    :start="start"
+                    :can-copy="calendar.some((item) => item.planned)"
+                    :can-paste="editable"
+                    :paste="(weeks) => store.paste(start, weeks)"
+                    note="Replaces the plan in those weeks. Days that have passed and your routine stay the same.">
+                    <button v-if="pasted && editable" type="button" class="btn" :disabled="pending" @click="run(() => store.resetWeek(start))">Use routine</button>
+                </WeekCopyBar>
+            </div>
         </section>
 
         <section class="panel min-w-0 p-4 sm:p-6">
@@ -94,6 +110,7 @@
     </div>
 
     <ModalShell v-if="dialog === 'add' || dialog === 'edit'" :title="dialog === 'add' ? 'Add supplement' : 'Edit supplement'" :error="error" @close="dialog = null">
+        <p v-if="dialog === 'edit'" class="mb-4 text-sm text-muted">Changes apply from today. Later weeks with a pasted plan keep that plan.</p>
         <SupplementEditor :supplement="editing" :pending="pending" @save="save" />
     </ModalShell>
 
@@ -117,6 +134,7 @@
     import PageHeading from '@/components/PageHeading.vue'
     import StatusBadge from '@/components/StatusBadge.vue'
     import SupplementEditor from '@/components/SupplementEditor.vue'
+    import WeekCopyBar from '@/components/WeekCopyBar.vue'
     import { format, monday, shift, today, weekdays, weekRange } from '@/lib/dates'
     import { describeDays, useSupplementsStore } from '@/stores/supplements'
 
@@ -125,6 +143,10 @@
     // null follows today
     const day = ref(null)
     const selected = computed(() => day.value ?? today.value)
+    const start = computed(() => monday(selected.value))
+
+    const editable = computed(() => start.value >= monday(today.value))
+    const pasted = computed(() => store.isPasted(shift(start.value, 6)))
 
     // null | add | edit | remove
     const dialog = ref(null)
@@ -137,7 +159,7 @@
     const percent = computed(() => (entries.value.length ? (100 * takenCount.value) / entries.value.length : 0))
 
     const calendar = computed(() => weekdays.map((weekday, index) => {
-        const date = shift(monday(selected.value), index)
+        const date = shift(start.value, index)
         const checklist = store.checklist(date)
         return {
             weekday,

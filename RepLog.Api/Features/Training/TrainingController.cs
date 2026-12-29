@@ -63,7 +63,9 @@ public class TrainingController(AppDbContext db, UserManager<AppUser> userManage
         TrainingWeek week = await FindOrCreate(start);
         List<Workout> previous = week.Days;
 
-        week.Repeat = request.Repeat ? WeekRepeat.Repeat : WeekRepeat.Stop;
+        week.Repeat = request.Repeat ? WeekRepeat.Repeat
+            : week.Repeat == WeekRepeat.Once ? WeekRepeat.Once
+            : WeekRepeat.Stop;
         week.Days = request.Days
             .Select(d => new Workout
             {
@@ -108,6 +110,90 @@ public class TrainingController(AppDbContext db, UserManager<AppUser> userManage
         return ToResponse(week);
     }
 
+    [HttpPost("copy")]
+    public async Task<ActionResult<List<WeekResponse>>> Copy(CopyWeekRequest request)
+    {
+        if (request.Check(ClientClock.Today(Request)) is string error)
+        {
+            return Invalid(error);
+        }
+
+        List<TrainingWeek> weeks = await MyWeeks.ToListAsync();
+        List<Workout> plan = PlanFor(weeks, request.From);
+        if (plan.Count == 0)
+        {
+            return Invalid("There are no workouts to copy in that week.");
+        }
+
+        foreach (DateOnly start in request.Targets())
+        {
+            TrainingWeek? week = weeks.SingleOrDefault(w => w.Start == start);
+            if (week is null)
+            {
+                week = new TrainingWeek { UserId = UserId, Start = start };
+                Add(week);
+            }
+
+            if (week.Repeat == WeekRepeat.Repeat)
+            {
+                KeepRepeatingAfter(week);
+            }
+
+            if (week.Repeat != WeekRepeat.Stop)
+            {
+                week.Repeat = WeekRepeat.Once;
+            }
+
+            List<Workout> done = week.Days.Where(d => d.Done).ToList();
+            week.Days = [.. done, .. plan.Where(d => done.All(other => other.Day != d.Day)).Select(d => d.CopyAsNew())];
+        }
+
+        await db.SaveChangesAsync();
+
+        return weeks.OrderBy(w => w.Start).Select(ToResponse).ToList();
+
+        void Add(TrainingWeek week)
+        {
+            weeks.Add(week);
+            db.TrainingWeeks.Add(week);
+        }
+
+        void KeepRepeatingAfter(TrainingWeek week)
+        {
+            for (DateOnly next = week.Start.AddDays(7); ; next = next.AddDays(7))
+            {
+                TrainingWeek? stored = weeks.SingleOrDefault(w => w.Start == next);
+                if (stored is null)
+                {
+                    Add(new TrainingWeek
+                    {
+                        UserId = UserId,
+                        Start = next,
+                        Repeat = WeekRepeat.Repeat,
+                        Days = week.Days.Select(d => d.CopyAsNew()).ToList(),
+                    });
+                    return;
+                }
+
+                if (stored.Repeat is WeekRepeat.Repeat or WeekRepeat.Stop)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    private static List<Workout> PlanFor(List<TrainingWeek> weeks, DateOnly start)
+    {
+        TrainingWeek? stored = weeks.SingleOrDefault(w => w.Start == start);
+        TrainingWeek? rule = weeks
+            .Where(w => w.Start < start && w.Repeat is WeekRepeat.Repeat or WeekRepeat.Stop)
+            .MaxBy(w => w.Start);
+
+        List<Workout> days = stored?.Days ?? (rule?.Repeat == WeekRepeat.Repeat ? rule.Days : []);
+        return days.Select(d => d.CopyAsNew()).ToList();
+    }
+
     // The stored week, or a new one filled in from the plan that repeats into it
     private async Task<TrainingWeek> FindOrCreate(DateOnly start)
     {
@@ -119,7 +205,7 @@ public class TrainingController(AppDbContext db, UserManager<AppUser> userManage
 
         TrainingWeek? rule = await MyWeeks
             .AsNoTracking()
-            .Where(w => w.Start < start && w.Repeat != WeekRepeat.Inherit)
+            .Where(w => w.Start < start && (w.Repeat == WeekRepeat.Repeat || w.Repeat == WeekRepeat.Stop))
             .OrderByDescending(w => w.Start)
             .FirstOrDefaultAsync();
 
@@ -127,9 +213,7 @@ public class TrainingController(AppDbContext db, UserManager<AppUser> userManage
 
         if (rule?.Repeat == WeekRepeat.Repeat)
         {
-            week.Days = rule.Days
-                .Select(d => new Workout { Day = d.Day, Name = d.Name, Notes = d.Notes })
-                .ToList();
+            week.Days = rule.Days.Select(d => d.CopyAsNew()).ToList();
         }
 
         db.TrainingWeeks.Add(week);

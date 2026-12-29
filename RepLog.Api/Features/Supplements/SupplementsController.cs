@@ -24,11 +24,17 @@ public class SupplementsController(AppDbContext db, UserManager<AppUser> userMan
 
     public record IntakeResponse(int SupplementId, DateOnly Date, string Name, string Amount, string Time);
 
-    public record ListResponse(List<SupplementResponse> Supplements, List<IntakeResponse> Intakes);
+    public record WeekItemResponse(int SupplementId, string Name, string Amount, string Time, int Days);
+
+    public record WeekResponse(DateOnly Start, DateOnly From, List<WeekItemResponse> Items);
+
+    public record ListResponse(List<SupplementResponse> Supplements, List<WeekResponse> Weeks, List<IntakeResponse> Intakes);
 
     private string UserId => userManager.GetUserId(User)!;
 
     private IQueryable<Supplement> MySupplements => db.Supplements.Where(s => s.UserId == UserId);
+
+    private IQueryable<SupplementWeek> MyWeeks => db.SupplementWeeks.Where(w => w.UserId == UserId);
 
     private IQueryable<SupplementIntake> MyIntakes => db.SupplementIntakes.Where(i => i.UserId == UserId);
 
@@ -51,11 +57,17 @@ public class SupplementsController(AppDbContext db, UserManager<AppUser> userMan
     public async Task<ListResponse> List()
     {
         List<Supplement> supplements = await MySupplements.AsNoTracking().OrderBy(s => s.Id).ToListAsync();
+        List<SupplementWeek> weeks = await MyWeeks.AsNoTracking().ToListAsync();
         List<IntakeResponse> intakes = await MyIntakes
             .Select(i => new IntakeResponse(i.SupplementId, i.Date, i.Name, i.Amount, i.Time))
             .ToListAsync();
 
-        return new ListResponse(supplements.Select(ToResponse).ToList(), intakes);
+        return new ListResponse(
+            supplements.Select(ToResponse).ToList(),
+            weeks.Select(w => new WeekResponse(w.Start, w.From, w.Items
+                .Select(i => new WeekItemResponse(i.SupplementId, i.Name, i.Amount, i.Time, i.Days))
+                .ToList())).ToList(),
+            intakes);
     }
 
     // POST /api/supplements
@@ -86,6 +98,13 @@ public class SupplementsController(AppDbContext db, UserManager<AppUser> userMan
 
         DateOnly today = ClientClock.Today(Request);
         supplement.Schedule = [.. supplement.Schedule.Where(s => s.From < today), ToSchedule(request, today)];
+
+        List<SupplementWeek> week = await WeekPlans(ClientClock.Monday(today));
+        if (Current(week, today) is SupplementWeek plan && plan.Items.Any(i => i.SupplementId == id))
+        {
+            SetPlan(week, ClientClock.Monday(today), today, plan.Items.Where(i => i.SupplementId != id));
+        }
+
         await db.SaveChangesAsync();
 
         return ToResponse(supplement);
@@ -133,12 +152,13 @@ public class SupplementsController(AppDbContext db, UserManager<AppUser> userMan
             return NoContent();
         }
 
-        if (!supplement.IsPlannedOn(date))
+        SupplementWeek? week = Current(await WeekPlans(ClientClock.Monday(date)), date);
+        SupplementSchedule? schedule = supplement.PlannedOn(date, week);
+        if (schedule is null)
         {
             return Problem("This supplement was not scheduled for that day.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        SupplementSchedule schedule = supplement.ScheduleOn(date)!;
         db.SupplementIntakes.Add(new SupplementIntake
         {
             UserId = UserId,
@@ -151,6 +171,74 @@ public class SupplementsController(AppDbContext db, UserManager<AppUser> userMan
         await db.SaveChangesAsync();
 
         return NoContent();
+    }
+
+    [HttpPost("weeks/copy")]
+    public async Task<ActionResult<ListResponse>> CopyWeek(CopyWeekRequest request)
+    {
+        DateOnly today = ClientClock.Today(Request);
+        if (request.Check(today) is string error)
+        {
+            return Problem(error, statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        List<Supplement> supplements = await MySupplements.AsNoTracking().Where(s => s.RemovedOn == null).ToListAsync();
+        SupplementWeek? source = Current(await WeekPlans(request.From), request.From.AddDays(6));
+
+        List<SupplementWeekItem> plan = supplements
+            .Select(s => s.WeekItem(request.From, source))
+            .OfType<SupplementWeekItem>()
+            .ToList();
+
+        if (plan.All(i => i.Days == 0))
+        {
+            return Problem("There are no supplements to copy in that week.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        foreach (DateOnly start in request.Targets())
+        {
+            SetPlan(await WeekPlans(start), start, start < today ? today : start, plan);
+        }
+
+        await db.SaveChangesAsync();
+
+        return await List();
+    }
+
+    [HttpDelete("weeks/{start}")]
+    public async Task<ActionResult<ListResponse>> ResetWeek(DateOnly start)
+    {
+        DateOnly today = ClientClock.Today(Request);
+        if (start < ClientClock.Monday(today))
+        {
+            return Problem("Past plans are locked to preserve history.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        List<SupplementWeek> week = await WeekPlans(start);
+        if (week.Count > 0)
+        {
+            SetPlan(week, start, start < today ? today : start, []);
+            await db.SaveChangesAsync();
+        }
+
+        return await List();
+    }
+
+    private Task<List<SupplementWeek>> WeekPlans(DateOnly start) => MyWeeks.Where(w => w.Start == start).ToListAsync();
+
+    private static SupplementWeek? Current(List<SupplementWeek> week, DateOnly date) =>
+        week.Where(w => w.From <= date).MaxBy(w => w.From);
+
+    private void SetPlan(List<SupplementWeek> week, DateOnly start, DateOnly from, IEnumerable<SupplementWeekItem> items)
+    {
+        SupplementWeek? plan = week.SingleOrDefault(w => w.From == from);
+        if (plan is null)
+        {
+            plan = new SupplementWeek { UserId = UserId, Start = start, From = from };
+            db.SupplementWeeks.Add(plan);
+        }
+
+        plan.Items = items.Select(i => i.Copy()).ToList();
     }
 
     private ObjectResult Missing() =>

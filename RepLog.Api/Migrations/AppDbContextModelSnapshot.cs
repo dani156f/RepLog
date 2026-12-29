@@ -360,6 +360,30 @@ namespace RepLog.Api.Migrations
                     b.ToTable("SupplementIntakes");
                 });
 
+            modelBuilder.Entity("RepLog.Api.Features.Supplements.SupplementWeek", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Start")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Start", "From")
+                        .IsUnique();
+
+                    b.ToTable("SupplementWeeks");
+                });
+
             modelBuilder.Entity("RepLog.Api.Features.Training.TrainingWeek", b =>
                 {
                     b.Property<int>("Id")
@@ -515,6 +539,49 @@ namespace RepLog.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RepLog.Api.Features.Supplements.SupplementWeek", b =>
+                {
+                    b.HasOne("RepLog.Api.Data.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("RepLog.Api.Features.Supplements.SupplementWeekItem", "Items", b1 =>
+                        {
+                            b1.Property<int>("SupplementWeekId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Amount")
+                                .IsRequired();
+
+                            b1.Property<int>("Days");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<int>("SupplementId");
+
+                            b1.Property<string>("Time")
+                                .IsRequired();
+
+                            b1.HasKey("SupplementWeekId", "__synthesizedOrdinal");
+
+                            b1.ToTable("SupplementWeeks");
+
+                            b1
+                                .ToJson("Items")
+                                .HasColumnType("TEXT");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SupplementWeekId");
+                        });
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("RepLog.Api.Features.Training.TrainingWeek", b =>

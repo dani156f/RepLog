@@ -64,10 +64,18 @@
                 <template v-if="week.repeating"><AppIcon name="repeat" :size="16" /> Repeats weekly</template>
                 <template v-else>One week</template>
             </span>
-            <button v-if="editable" type="button" class="btn" @click="open('edit')">
-                <AppIcon name="pencil" :size="15" /> {{ week.days.length ? 'Edit plan' : 'Create plan' }}
-            </button>
-            <button v-else type="button" class="btn" @click="start = null">Back to this week</button>
+            <WeekCopyBar
+                v-model:copied="store.copied"
+                :start="week.start"
+                :can-copy="week.days.length > 0"
+                :can-paste="editable"
+                :paste="(weeks) => store.paste(week.start, weeks)"
+                note="Replaces the plan in those weeks. Completed workouts are kept, and other weeks stay the same.">
+                <button v-if="editable" type="button" class="btn" @click="open('edit')">
+                    <AppIcon name="pencil" :size="15" /> {{ week.days.length ? 'Edit plan' : 'Create plan' }}
+                </button>
+                <button v-else type="button" class="btn" @click="start = null">Back to this week</button>
+            </WeekCopyBar>
         </div>
 
         <ModalShell v-if="dialog === 'edit'" title="Edit weekly plan" :error="error" @close="dialog = null">
@@ -95,6 +103,7 @@
     import ModalShell from '@/components/ModalShell.vue'
     import PlanEditor from '@/components/PlanEditor.vue'
     import StatusBadge from '@/components/StatusBadge.vue'
+    import WeekCopyBar from '@/components/WeekCopyBar.vue'
     import { format, monday, shift, shortDate, today, weekdays, weekRange } from '@/lib/dates'
     import { useTrainingStore } from '@/stores/training'
 

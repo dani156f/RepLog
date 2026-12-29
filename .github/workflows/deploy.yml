@@ -4,9 +4,7 @@
 # the database, swaps in the new version and rolls back automatically if it doesn't start.
 # Data (the SQLite database) lives on the server and is never replaced by a deploy.
 #
-# Needs two repository secrets:
-#   DEPLOY_KEY     the private deploy key
-#   DEPLOY_TARGET  where to deploy, as user@host
+# Needs one repository secret: DEPLOY_KEY (the private deploy key).
 
 name: Deploy
 
@@ -53,13 +51,8 @@ jobs:
       - name: Upload to server
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-          DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
         run: |
           set -o pipefail
-          if [ -z "$DEPLOY_TARGET" ]; then
-            echo "::error::The DEPLOY_TARGET secret is missing"
-            exit 1
-          fi
           install -m 700 -d ~/.ssh
           # Remove Windows line endings, which can sneak in when the key is pasted
           printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/deploy_key
@@ -70,5 +63,5 @@ jobs:
           fi
           echo "Deploy key fingerprint: $(ssh-keygen -l -f ~/.ssh/deploy_key.pub)"
           # The server's public host key, so we only ever connect to the real server
-          echo "${DEPLOY_TARGET#*@} ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKqMQzHqx+cgGEHwbLzqB5BQHMAoUv9t5Q6Xoh0Z+/ut" > ~/.ssh/known_hosts
-          tar -czf - -C out . | ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes "$DEPLOY_TARGET"
+          echo "replog.danielsloth.dk ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKqMQzHqx+cgGEHwbLzqB5BQHMAoUv9t5Q6Xoh0Z+/ut" > ~/.ssh/known_hosts
+          tar -czf - -C out . | ssh -T -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes root@replog.danielsloth.dk
